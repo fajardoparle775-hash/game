@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>凝血封堵小游戏（升级版）</title>
+  <style>
+    :root {
+      --bg1: #2a0d16;
+      --bg2: #521827;
+      --panel: rgba(255,255,255,0.08);
+      --panel-border: rgba(255,255,255,0.14);
+      --text: #fff5f7;
+      --muted: #ffd8df;
+      --accent: #ffb3c7;
+      --danger: #ff5a7a;
+      --danger-2: #ff2b55;
+      --good: #56f0a6;
+      --gold: #ffd86b;
+      --platelet: #ffd44f;
+      --rbc: #d7193f;
+      --rbc-dark: #8d0f28;
+      --fibrin: #fff2a8;
+      --shadow: 0 20px 60px rgba(0,0,0,0.35);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255,118,152,0.22), transparent 28%),
+        radial-gradient(circle at 85% 15%, rgba(255,200,90,0.16), transparent 22%),
+        linear-gradient(135deg, var(--bg1), var(--bg2) 55%, #701a2d 100%);
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(1320px, 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 22px 24px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+    }
+
+    .title-wrap h1 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 3vw, 38px);
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+      max-width: 760px;
+    }
+
+    .pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.9fr);
+      gap: 18px;
+      padding: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .left-pane {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 12px;
+    }
+
+    .hud-box {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .hud-title {
+      font-size: 13px;
+      color: #ffd8df;
+      margin-bottom: 8px;
+      letter-spacing: 0.6px;
+    }
+
+    .bleed-line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .meter {
+      position: relative;
+      flex: 1;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.1);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+
+    .meter-fill {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, #ffd56b, #ff7e6f 40%, #ff2959 85%);
+      box-shadow: 0 0 16px rgba(255, 73, 115, 0.55);
+      transition: transform 220ms ease;
+    }
+
+    .meter-value {
+      min-width: 72px;
+      text-align: right;
+      font-weight: 700;
+      color: white;
+    }
+
+    .goals {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .goal {
+      padding: 10px 10px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      font-size: 13px;
+      color: #ffeef2;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .goal.done {
+      background: rgba(86, 240, 166, 0.14);
+      border-color: rgba(86, 240, 166, 0.4);
+      color: #dcffe9;
+      box-shadow: 0 0 18px rgba(86,240,166,0.14);
+    }
+
+    .play-area {
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      min-height: 580px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255,255,255,0.08), transparent 24%),
+        linear-gradient(180deg, #260b14, #38101c 35%, #2a0c14 100%);
+      cursor: crosshair;
+    }
+
+    .canvas-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+    }
+
+    .floating-tip,
+    .status-banner {
+      position: absolute;
+      left: 16px;
+      border-radius: 16px;
+      backdrop-filter: blur(6px);
+      background: rgba(10, 8, 12, 0.42);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+    }
+
+    .floating-tip {
+      top: 16px;
+      padding: 12px 14px;
+      max-width: min(460px, calc(100% - 32px));
+      color: #fff5f7;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    .status-banner {
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 14px;
+      padding: 10px 16px;
+      min-width: min(760px, calc(100% - 28px));
+      text-align: center;
+      font-size: 15px;
+      color: #fff2f4;
+    }
+
+    .right-pane {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tools-title,
+    .panel-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .tool-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .tool {
+      position: relative;
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      cursor: grab;
+      user-select: none;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .tool:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.09);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.18);
+    }
+
+    .tool:active {
+      cursor: grabbing;
+      transform: scale(0.985);
+    }
+
+    .tool-icon {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    .tool-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.11);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff7f9;
+    }
+
+    .tool-name {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .tool-desc {
+      font-size: 13px;
+      color: #ffdfe6;
+      line-height: 1.5;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .primary-btn {
+      color: #3c0b19;
+      background: linear-gradient(180deg, #ffe188, #ffc753);
+      box-shadow: 0 10px 22px rgba(255,199,83,0.22);
+    }
+
+    .ghost-btn {
+      color: white;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .tips-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .tip-item {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      color: #fff2f5;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.08);
+      font-size: 14px;
+      color: #fff1f4;
+    }
+
+    .legend-row:last-child { border-bottom: none; }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+
+    .drag-ghost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 84px;
+      height: 84px;
+      pointer-events: none;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 34px rgba(0,0,0,0.32);
+      transform: translate(-50%, -50%);
+    }
+
+    .success-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      color: #eafff2;
+      background: rgba(86,240,166,0.16);
+      border: 1px solid rgba(86,240,166,0.38);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 1100px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+      .hud {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      body { padding: 10px; }
+      .header, .content { padding-left: 12px; padding-right: 12px; }
+      .goals {
+        grid-template-columns: 1fr;
+      }
+      .tool {
+        grid-template-columns: 64px 1fr;
+      }
+      .tool-icon {
+        width: 64px;
+        height: 64px;
+      }
+      .status-banner {
+        min-width: calc(100% - 28px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title-wrap">
+        <h1>凝血封堵小游戏 · 升级版</h1>
+        <div class="subtitle">
+          拖动 <b>血小板</b>、<b>红细胞</b> 和 <b>纤维蛋白</b> 到血管伤口附近，观察它们在持续血流中如何形成稳定血凝块。只有顺序和逻辑正确，才能真正止血。
+        </div>
+      </div>
+      <div class="pill">教学逻辑：血小板 → 红细胞 → 纤维蛋白</div>
+    </div>
+
+    <div class="content">
+      <section class="card left-pane">
+        <div class="hud">
+          <div class="hud-box">
+            <div class="hud-title">出血强度</div>
+            <div class="bleed-line">
+              <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+              <div class="meter-value" id="bleedValue">100%</div>
+            </div>
+            <div class="small" id="phaseText" style="margin-top:10px;">伤口开放，血液正在持续外流。</div>
+          </div>
+
+          <div class="hud-box">
+            <div class="hud-title">封堵进度</div>
+            <div class="goals">
+              <div class="goal" id="goalPlatelet"><span>血小板</span><span id="goalPlateletText">0 / 3</span></div>
+              <div class="goal" id="goalRbc"><span>红细胞</span><span id="goalRbcText">0 / 4</span></div>
+              <div class="goal" id="goalFibrin"><span>纤维蛋白</span><span id="goalFibrinText">0 / 3</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="play-area" id="playArea">
+          <canvas id="gameCanvas" width="980" height="580" aria-label="凝血小游戏画布"></canvas>
+          <div class="canvas-overlay">
+            <div class="floating-tip" id="floatingTip">
+              玩法：从右侧拖动图标到 <b>伤口</b> 附近。<br>
+              规则：没有血小板，红细胞和纤维蛋白会被血流冲走；只有形成“血小板基础 + 红细胞填塞 + 纤维蛋白加固”，才能完全止血。
+            </div>
+            <div class="status-banner" id="statusBanner">请先放置血小板，建立初始附着点。</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card right-pane">
+        <div>
+          <div class="tools-title">拖动工具</div>
+          <div class="small">可无限次使用。把图标拖到左侧伤口附近，系统会根据凝血逻辑判断能否稳定保留。</div>
+        </div>
+
+        <div class="tool-grid">
+          <div class="tool" data-type="platelet">
+            <div class="tool-badge">小</div>
+            <div class="tool-icon">
+              <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true">
+                <defs>
+                  <radialGradient id="gPlatelet" cx="50%" cy="45%">
+                    <stop offset="0%" stop-color="#fff0a0"/>
+                    <stop offset="65%" stop-color="#ffd64f"/>
+                    <stop offset="100%" stop-color="#f2b400"/>
+                  </radialGradient>
+                </defs>
+                <path d="M30 8c3 2 5 6 8 7 4 1 8-1 10 1 2 3-1 6-1 10 0 3 4 6 3 9-2 3-6 3-9 5-3 2-4 6-8 7-4 0-6-4-9-5-4-2-8-1-10-4-1-3 2-6 2-10 0-4-3-7-2-10 2-2 6-1 10-2 3-1 4-6 6-8z" fill="url(#gPlatelet)" stroke="#ffe993" stroke-width="2" />
+                <circle cx="29" cy="29" r="10" fill="rgba(255,255,255,0.25)" />
+              </svg>
+            </div>
+            <div>
+              <div class="tool-name">血小板</div>
+              <div class="tool-desc">体积小，先黏附在伤口边缘，给后续封堵提供附着基础。</div>
+            </div>
+          </div>
+
+          <div class="tool" data-type="rbc">
+            <div class="tool-badge">大</div>
+            <div class="tool-icon">
+              <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true">
+                <defs>
+                  <radialGradient id="gRBC" cx="45%" cy="40%">
+                    <stop offset="0%" stop-color="#ff7f97"/>
+                    <stop offset="60%" stop-color="#d61f45"/>
+                    <stop offset="100%" stop-color="#8d112a"/>
+                  </radialGradient>
+                </defs>
+                <ellipse cx="29" cy="29" rx="20" ry="15" fill="url(#gRBC)" />
+                <ellipse cx="29" cy="29" rx="10" ry="6.5" fill="#a3122e" opacity="0.75" />
+                <ellipse cx="24" cy="23" rx="6" ry="3" fill="rgba(255,255,255,0.18)" />
+              </svg>
+            </div>
+            <div>
+              <div class="tool-name">红细胞</div>
+              <div class="tool-desc">体积大，可堆积成“填塞块”，但没有血小板时无法稳定附着。</div>
+            </div>
+          </div>
+
+          <div class="tool" data-type="fibrin">
+            <div class="tool-badge">细</div>
+            <div class="tool-icon">
+              <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true">
+                <defs>
+                  <linearGradient id="gFib" x1="0" x2="1">
+                    <stop offset="0%" stop-color="#fff8b8"/>
+                    <stop offset="100%" stop-color="#ffd95d"/>
+                  </linearGradient>
+                </defs>
+                <g stroke="url(#gFib)" stroke-width="3" stroke-linecap="round">
+                  <path d="M10 18 C18 10, 26 14, 34 9 S48 11, 49 18" />
+                  <path d="M8 31 C18 21, 26 37, 38 25 S45 32, 50 29" />
+                  <path d="M11 44 C20 33, 30 46, 47 39" />
+                  <path d="M16 12 L43 47" opacity="0.7" />
+                  <path d="M43 11 L16 47" opacity="0.7" />
+                </g>
+              </svg>
+            </div>
+            <div>
+              <div class="tool-name">纤维蛋白</div>
+              <div class="tool-desc">像细网一样把红细胞“绑紧”，让松散血栓变成稳定凝块。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 14px 12px; background:rgba(255,255,255,0.04);">
+          <div class="panel-title">操作</div>
+          <div class="action-row">
+            <button class="primary-btn" id="resetBtn">重新开始</button>
+            <button class="ghost-btn" id="demoBtn">自动演示</button>
+          </div>
+          <div class="tips-list">
+            <div class="tip-item">红细胞和纤维蛋白单独出现时，会被持续血流冲散。</div>
+            <div class="tip-item">只有红细胞堆积时，出血会减少，但通常不能完全停止。</div>
+            <div class="tip-item">纤维蛋白必须缠绕在已有的细胞基础上，才能形成稳定止血。</div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px; background:rgba(255,255,255,0.04);">
+          <div class="panel-title">图例</div>
+          <div class="legend">
+            <div class="legend-row"><span><span class="dot" style="background:var(--platelet);"></span>血小板</span><span>先附着</span></div>
+            <div class="legend-row"><span><span class="dot" style="background:var(--rbc);"></span>红细胞</span><span>后填塞</span></div>
+            <div class="legend-row"><span><span class="dot" style="background:var(--gold);"></span>纤维蛋白</span><span>再加固</span></div>
+          </div>
+          <div style="margin-top:14px" id="successArea"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const playArea = document.getElementById('playArea');
+    const statusBanner = document.getElementById('statusBanner');
+    const floatingTip = document.getElementById('floatingTip');
+    const meterFill = document.getElementById('meterFill');
+    const bleedValue = document.getElementById('bleedValue');
+    const phaseText = document.getElementById('phaseText');
+    const resetBtn = document.getElementById('resetBtn');
+    const demoBtn = document.getElementById('demoBtn');
+    const successArea = document.getElementById('successArea');
+
+    const goalPlatelet = document.getElementById('goalPlatelet');
+    const goalRbc = document.getElementById('goalRbc');
+    const goalFibrin = document.getElementById('goalFibrin');
+    const goalPlateletText = document.getElementById('goalPlateletText');
+    const goalRbcText = document.getElementById('goalRbcText');
+    const goalFibrinText = document.getElementById('goalFibrinText');
+
+    const paletteTools = Array.from(document.querySelectorAll('.tool'));
+
+    const vessel = { x: 70, y: 150, w: 840, h: 170, r: 84 };
+    const wound = { x: vessel.x + vessel.w * 0.51, y: vessel.y + vessel.h, w: 150, h: 24 };
+    const woundAccept = { x: wound.x - 110, y: wound.y - 120, w: 220, h: 200 };
+
+    const thresholds = { platelet: 3, rbc: 4, fibrin: 3 };
+
+    const state = {
+      platelet: 0,
+      rbc: 0,
+      fibrin: 0,
+      stabilized: false,
+      bleedIntensity: 1,
+      status: '请先放置血小板，建立初始附着点。',
+      phase: '伤口开放，血液正在持续外流。'
+    };
+
+    let dragState = null;
+    let leakParticles = [];
+    let washParticles = [];
+    let confetti = [];
+    let flowRBCs = [];
+    let flowStreaks = [];
+    let plateletAnchors = [];
+    let clotRBCs = [];
+    let fibrinThreads = [];
+    let autoDemoTimer = null;
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function pointInRect(x, y, rect) {
+      return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+    }
+
+    function roundedRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function seedFlow() {
+      flowRBCs = [];
+      flowStreaks = [];
+      for (let i = 0; i < 26; i++) {
+        flowRBCs.push({
+          x: rand(vessel.x - 200, vessel.x + vessel.w),
+          y: rand(vessel.y + 30, vessel.y + vessel.h - 28),
+          speed: rand(1.4, 3.1),
+          rx: rand(10, 15),
+          ry: rand(7, 11),
+          wobble: rand(0, Math.PI * 2),
+          wobbleAmp: rand(2, 7)
+        });
+      }
+      for (let i = 0; i < 20; i++) {
+        flowStreaks.push({
+          x: rand(vessel.x - 300, vessel.x + vessel.w),
+          y: rand(vessel.y + 24, vessel.y + vessel.h - 24),
+          w: rand(44, 90),
+          h: rand(10, 18),
+          speed: rand(2.8, 5.2),
+          alpha: rand(0.06, 0.18)
+        });
+      }
+    }
+
+    function resetGame() {
+      state.platelet = 0;
+      state.rbc = 0;
+      state.fibrin = 0;
+      state.stabilized = false;
+      state.bleedIntensity = 1;
+      state.status = '请先放置血小板，建立初始附着点。';
+      state.phase = '伤口开放，血液正在持续外流。';
+      leakParticles = [];
+      washParticles = [];
+      confetti = [];
+      plateletAnchors = [];
+      clotRBCs = [];
+      fibrinThreads = [];
+      if (autoDemoTimer) {
+        clearInterval(autoDemoTimer);
+        autoDemoTimer = null;
+      }
+      seedFlow();
+      updateUI();
+    }
+
+    function spawnWash(type, x, y, count = 4) {
+      for (let i = 0; i < count; i++) {
+        washParticles.push({
+          type,
+          x: x + rand(-18, 18),
+          y: y + rand(-10, 10),
+          vx: rand(-1.4, 2.2) + 0.8,
+          vy: rand(1.2, 3.4),
+          rot: rand(0, Math.PI * 2),
+          vr: rand(-0.08, 0.08),
+          life: rand(78, 112),
+          maxLife: 112
+        });
+      }
+    }
+
+    function addPlatelet(x, y) {
+      state.platelet += 1;
+      plateletAnchors.push({
+        x: clamp(x + rand(-18, 18), wound.x - 78, wound.x + 78),
+        y: clamp(y + rand(-12, 12), wound.y - 34, wound.y + 10),
+        rot: rand(0, Math.PI * 2),
+        size: rand(0.92, 1.15)
+      });
+      if (state.platelet < thresholds.platelet) {
+        state.status = '血小板已开始黏附伤口，但基础还不够稳，继续补充。';
+        state.phase = '原发性止血正在形成，出血开始略有下降。';
+      } else {
+        state.status = '血小板基础已建立，可以更稳定地承接红细胞。';
+        state.phase = '伤口边缘已有初步附着平台。';
+      }
+    }
+
+    function addRBC(x, y) {
+      if (state.platelet === 0) {
+        state.status = '没有血小板打底，红细胞无法稳定附着，已被血流冲走。';
+        state.phase = '伤口仍然开放，红细胞单独无法完成封堵。';
+        spawnWash('rbc', x, y, 5);
+        return;
+      }
+      state.rbc += 1;
+      clotRBCs.push({
+        x: clamp(x + rand(-30, 30), wound.x - 56, wound.x + 56),
+        y: clamp(y + rand(-18, 26) - state.rbc * 2.5, wound.y - 54, wound.y + 16),
+        rx: rand(14, 20),
+        ry: rand(9, 13),
+        rot: rand(-0.4, 0.4)
+      });
+      if (state.rbc < thresholds.rbc) {
+        state.status = '红细胞开始堆积，出血变小了，但血栓仍较松散。';
+        state.phase = '形成了初步填塞，但还不够稳定。';
+      } else {
+        state.status = '红细胞填塞已较充分，现在需要纤维蛋白把它们“绑紧”。';
+        state.phase = '机械堵塞增强，但仍可能被冲开。';
+      }
+    }
+
+    function addFibrin(x, y) {
+      if (state.platelet === 0 || state.rbc === 0) {
+        state.status = '纤维蛋白缺少附着与缠绕对象，无法单独止血，已被血流冲散。';
+        state.phase = '单独纤维蛋白不能形成稳定凝块。';
+        spawnWash('fibrin', x, y, 4);
+        return;
+      }
+      state.fibrin += 1;
+      for (let i = 0; i < 3; i++) {
+        fibrinThreads.push({
+          x1: wound.x + rand(-74, 74),
+          y1: wound.y + rand(-52, 4),
+          x2: wound.x + rand(-74, 74),
+          y2: wound.y + rand(-52, 8),
+          bend: rand(-18, 18),
+          alpha: rand(0.55, 0.92)
+        });
+      }
+      if (state.fibrin < thresholds.fibrin) {
+        state.status = '纤维蛋白正在加固血块，继续补充，形成更致密的网。';
+        state.phase = '松散血栓开始向稳定凝块转变。';
+      } else {
+        state.status = '纤维蛋白网已足够致密，正在尝试完全封闭伤口。';
+        state.phase = '凝块进入稳定阶段。';
+      }
+    }
+
+    function tryStabilize() {
+      const done = state.platelet >= thresholds.platelet && state.rbc >= thresholds.rbc && state.fibrin >= thresholds.fibrin;
+      state.stabilized = done;
+      if (done) {
+        state.status = '成功止血！血小板提供附着、红细胞形成填塞、纤维蛋白完成加固。';
+        state.phase = '稳定血凝块已形成，活动性出血停止。';
+        spawnConfetti();
+      }
+    }
+
+    function recomputeBleeding() {
+      if (state.stabilized) {
+        state.bleedIntensity = 0;
+        return;
+      }
+      let intensity = 1;
+      intensity -= Math.min(state.platelet, thresholds.platelet) * 0.11;
+      intensity -= Math.min(state.rbc, thresholds.rbc) * 0.09;
+      intensity -= Math.min(state.fibrin, thresholds.fibrin) * 0.10;
+      if (state.rbc > 0 && state.platelet > 0) intensity -= 0.07;
+      if (state.fibrin > 0 && state.rbc > 0) intensity -= 0.05;
+      state.bleedIntensity = clamp(intensity, 0.14, 1);
+    }
+
+    function handleDrop(type, x, y) {
+      if (!pointInRect(x, y, woundAccept)) {
+        state.status = '放得离伤口太远了。请把图标拖到伤口附近。';
+        state.phase = '远离伤口的材料不能参与止血。';
+        updateUI();
+        return;
+      }
+
+      if (type === 'platelet') addPlatelet(x, y);
+      if (type === 'rbc') addRBC(x, y);
+      if (type === 'fibrin') addFibrin(x, y);
+
+      tryStabilize();
+      recomputeBleeding();
+      updateUI();
+    }
+
+    function updateUI() {
+      const pct = Math.round(state.bleedIntensity * 100);
+      meterFill.style.transform = `scaleX(${state.bleedIntensity})`;
+      bleedValue.textContent = `${pct}%`;
+      phaseText.textContent = state.phase;
+      statusBanner.innerHTML = state.status;
+
+      goalPlateletText.textContent = `${Math.min(state.platelet, thresholds.platelet)} / ${thresholds.platelet}`;
+      goalRbcText.textContent = `${Math.min(state.rbc, thresholds.rbc)} / ${thresholds.rbc}`;
+      goalFibrinText.textContent = `${Math.min(state.fibrin, thresholds.fibrin)} / ${thresholds.fibrin}`;
+
+      goalPlatelet.classList.toggle('done', state.platelet >= thresholds.platelet);
+      goalRbc.classList.toggle('done', state.rbc >= thresholds.rbc);
+      goalFibrin.classList.toggle('done', state.fibrin >= thresholds.fibrin);
+
+      floatingTip.style.display = state.stabilized ? 'none' : 'block';
+      successArea.innerHTML = state.stabilized
+        ? '<div class="success-badge">✓ 已成功止血</div>'
+        : '';
+    }
+
+    function spawnLeak() {
+      if (state.stabilized) return;
+      const count = Math.max(1, Math.round(2 + state.bleedIntensity * 5));
+      for (let i = 0; i < count; i++) {
+        leakParticles.push({
+          x: wound.x + rand(-wound.w * 0.36, wound.w * 0.36),
+          y: wound.y + rand(-3, 6),
+          vx: rand(-1.8, 1.8),
+          vy: rand(2.5, 5.8) + state.bleedIntensity * 1.2,
+          r: rand(3.5, 6.6),
+          alpha: rand(0.45, 0.85),
+          life: rand(46, 70),
+          maxLife: 70
+        });
+      }
+    }
+
+    function spawnConfetti() {
+      for (let i = 0; i < 38; i++) {
+        confetti.push({
+          x: wound.x + rand(-20, 20),
+          y: wound.y - rand(20, 60),
+          vx: rand(-3.6, 3.6),
+          vy: rand(-5.6, -1.6),
+          s: rand(4, 9),
+          rot: rand(0, Math.PI * 2),
+          vr: rand(-0.15, 0.15),
+          life: rand(68, 110),
+          maxLife: 110,
+          hue: Math.random() > 0.5 ? '#ffd86b' : '#56f0a6'
+        });
+      }
+    }
+
+    function drawPlatelet(ctx, x, y, scale = 1, rot = 0, alpha = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.bezierCurveTo(5, -10, 6, -5, 10, -3);
+      ctx.bezierCurveTo(13, 0, 12, 4, 9, 7);
+      ctx.bezierCurveTo(7, 10, 3, 12, 0, 11);
+      ctx.bezierCurveTo(-4, 11, -8, 9, -10, 6);
+      ctx.bezierCurveTo(-13, 3, -12, -1, -9, -4);
+      ctx.bezierCurveTo(-6, -6, -4, -11, 0, -12);
+      const grad = ctx.createRadialGradient(-2, -4, 1, 0, 0, 13);
+      grad.addColorStop(0, '#fff1a8');
+      grad.addColorStop(0.65, '#ffd44f');
+      grad.addColorStop(1, '#eeb500');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,245,183,0.8)';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawRBC(ctx, x, y, rx = 18, ry = 11, rot = 0, alpha = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      const grad = ctx.createRadialGradient(-4, -3, 2, 0, 0, rx);
+      grad.addColorStop(0, '#ff7f97');
+      grad.addColorStop(0.62, '#d7193f');
+      grad.addColorStop(1, '#8d0f28');
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * 0.45, ry * 0.45, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(120, 0, 28, 0.42)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.23, -ry * 0.26, rx * 0.22, ry * 0.18, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFibrinBundle(ctx, x1, y1, x2, y2, bend = 0, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#fff2a8';
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo((x1 + x2) / 2 + bend, (y1 + y2) / 2 - bend * 0.4, x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function updateParticles() {
+      if (Math.random() < 0.55 + state.bleedIntensity * 0.35) {
+        spawnLeak();
+      }
+
+      for (const p of flowRBCs) {
+        p.x += p.speed;
+        p.wobble += 0.02;
+        p.y += Math.sin(p.wobble) * 0.12;
+        if (p.x > vessel.x + vessel.w + 70) {
+          p.x = vessel.x - 70;
+          p.y = rand(vessel.y + 24, vessel.y + vessel.h - 24);
+        }
+      }
+
+      for (const s of flowStreaks) {
+        s.x += s.speed;
+        if (s.x > vessel.x + vessel.w + 140) {
+          s.x = vessel.x - s.w - rand(20, 140);
+          s.y = rand(vessel.y + 18, vessel.y + vessel.h - 18);
+        }
+      }
+
+      for (let i = leakParticles.length - 1; i >= 0; i--) {
+        const p = leakParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.life -= 1;
+        if (p.y > canvas.height + 30 || p.life <= 0) leakParticles.splice(i, 1);
+      }
+
+      for (let i = washParticles.length - 1; i >= 0; i--) {
+        const p = washParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.045;
+        p.rot += p.vr;
+        p.life -= 1;
+        if (p.y > canvas.height + 40 || p.life <= 0) washParticles.splice(i, 1);
+      }
+
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const c = confetti[i];
+        c.x += c.vx;
+        c.y += c.vy;
+        c.vy += 0.08;
+        c.rot += c.vr;
+        c.life -= 1;
+        if (c.life <= 0) confetti.splice(i, 1);
+      }
+    }
+
+    function drawBackground() {
+      const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bg.addColorStop(0, '#2a0d16');
+      bg.addColorStop(0.45, '#40101f');
+      bg.addColorStop(1, '#230810');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255,255,255,${0.014 + (i % 5) * 0.004})`;
+        ctx.arc(rand(0, canvas.width), rand(0, canvas.height), rand(1, 3.2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = 'rgba(255,255,255,0.02)';
+      ctx.fillRect(0, vessel.y - 90, canvas.width, vessel.h + 220);
+    }
+
+    function drawVessel() {
+      const wallOuter = 30;
+      ctx.save();
+      roundedRectPath(ctx, vessel.x - 14, vessel.y - 14, vessel.w + 28, vessel.h + 28, vessel.r + 16);
+      const outerGrad = ctx.createLinearGradient(vessel.x, vessel.y, vessel.x, vessel.y + vessel.h + 30);
+      outerGrad.addColorStop(0, '#ff8ba5');
+      outerGrad.addColorStop(0.45, '#f34d74');
+      outerGrad.addColorStop(1, '#b01534');
+      ctx.fillStyle = outerGrad;
+      ctx.shadowColor = 'rgba(255, 51, 92, 0.28)';
+      ctx.shadowBlur = 28;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      roundedRectPath(ctx, vessel.x, vessel.y, vessel.w, vessel.h, vessel.r);
+      ctx.clip();
+
+      const lumen = ctx.createLinearGradient(vessel.x, vessel.y, vessel.x, vessel.y + vessel.h);
+      lumen.addColorStop(0, '#ff92a6');
+      lumen.addColorStop(0.5, '#ff5778');
+      lumen.addColorStop(1, '#db234d');
+      ctx.fillStyle = lumen;
+      ctx.fillRect(vessel.x, vessel.y, vessel.w, vessel.h);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(vessel.x + 20, vessel.y + 14, vessel.w - 40, 18);
+
+      for (const s of flowStreaks) {
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, s.w, s.h, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+        ctx.fill();
+      }
+
+      for (const r of flowRBCs) {
+        drawRBC(ctx, r.x, r.y, r.rx, r.ry, Math.sin(r.wobble) * 0.18, 0.78);
+      }
+
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(vessel.x + 30, vessel.y + vessel.h - 24, vessel.w - 60, 12);
+    }
+
+    function drawWound() {
+      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.06;
+      ctx.save();
+      const glow = ctx.createRadialGradient(wound.x, wound.y - 8, 10, wound.x, wound.y - 8, 80);
+      glow.addColorStop(0, `rgba(255, 180, 180, ${state.stabilized ? 0.15 : 0.32})`);
+      glow.addColorStop(1, 'rgba(255, 180, 180, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(wound.x, wound.y - 6, 78 * pulse, 48 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(wound.x - wound.w / 2, wound.y);
+      ctx.quadraticCurveTo(wound.x - 30, wound.y + 7, wound.x, wound.y + 1);
+      ctx.quadraticCurveTo(wound.x + 28, wound.y + 9, wound.x + wound.w / 2, wound.y);
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = state.stabilized ? 'rgba(255,238,200,0.65)' : '#7b081f';
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('伤口', wound.x, wound.y - 96);
+      ctx.beginPath();
+      ctx.moveTo(wound.x, wound.y - 86);
+      ctx.lineTo(wound.x, wound.y - 48);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawClot() {
+      for (const p of plateletAnchors) {
+        drawPlatelet(ctx, p.x, p.y, p.size, p.rot, 0.95);
+      }
+      for (const r of clotRBCs) {
+        drawRBC(ctx, r.x, r.y, r.rx, r.ry, r.rot, 0.95);
+      }
+      for (const f of fibrinThreads) {
+        drawFibrinBundle(ctx, f.x1, f.y1, f.x2, f.y2, f.bend, f.alpha);
+      }
+
+      if (state.stabilized) {
+        ctx.save();
+        const glow = ctx.createRadialGradient(wound.x, wound.y - 6, 8, wound.x, wound.y - 6, 66);
+        glow.addColorStop(0, 'rgba(255,245,186,0.28)');
+        glow.addColorStop(1, 'rgba(255,245,186,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.ellipse(wound.x, wound.y - 8, 80, 44, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawLeakAndWash() {
+      for (const p of leakParticles) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha * (p.life / p.maxLife);
+        const grad = ctx.createRadialGradient(p.x - 1, p.y - 2, 1, p.x, p.y, p.r);
+        grad.addColorStop(0, 'rgba(255,130,150,0.95)');
+        grad.addColorStop(1, 'rgba(198,0,46,0.95)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const p of washParticles) {
+        const alpha = p.life / p.maxLife;
+        if (p.type === 'rbc') {
+          drawRBC(ctx, p.x, p.y, 14, 10, p.rot, alpha);
+        } else if (p.type === 'platelet') {
+          drawPlatelet(ctx, p.x, p.y, 1, p.rot, alpha);
+        } else {
+          drawFibrinBundle(ctx, p.x - 14, p.y - 10, p.x + 14, p.y + 10, Math.sin(p.rot) * 10, alpha);
+          drawFibrinBundle(ctx, p.x + 14, p.y - 8, p.x - 12, p.y + 12, Math.cos(p.rot) * 8, alpha * 0.8);
+        }
+      }
+    }
+
+    function drawConfetti() {
+      for (const c of confetti) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.globalAlpha = c.life / c.maxLife;
+        ctx.fillStyle = c.hue;
+        ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * 0.7);
+        ctx.restore();
+      }
+    }
+
+    function drawDropHint() {
+      if (dragState) {
+        ctx.save();
+        ctx.setLineDash([8, 7]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = pointInRect(dragState.canvasX, dragState.canvasY, woundAccept)
+          ? 'rgba(86,240,166,0.9)'
+          : 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(wound.x, wound.y - 18, woundAccept.w * 0.46, woundAccept.h * 0.36, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      updateParticles();
+      drawBackground();
+      drawVessel();
+      drawWound();
+      drawClot();
+      drawLeakAndWash();
+      drawConfetti();
+      drawDropHint();
+      requestAnimationFrame(render);
+    }
+
+    function createGhost(type) {
+      const ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      if (type === 'platelet') {
+        ghost.innerHTML = `
+          <svg width="62" height="62" viewBox="0 0 58 58" aria-hidden="true">
+            <defs>
+              <radialGradient id="ghostPlatelet" cx="50%" cy="45%">
+                <stop offset="0%" stop-color="#fff0a0"/>
+                <stop offset="65%" stop-color="#ffd64f"/>
+                <stop offset="100%" stop-color="#f2b400"/>
+              </radialGradient>
+            </defs>
+            <path d="M30 8c3 2 5 6 8 7 4 1 8-1 10 1 2 3-1 6-1 10 0 3 4 6 3 9-2 3-6 3-9 5-3 2-4 6-8 7-4 0-6-4-9-5-4-2-8-1-10-4-1-3 2-6 2-10 0-4-3-7-2-10 2-2 6-1 10-2 3-1 4-6 6-8z" fill="url(#ghostPlatelet)" stroke="#ffe993" stroke-width="2" />
+          </svg>`;
+      } else if (type === 'rbc') {
+        ghost.innerHTML = `
+          <svg width="62" height="62" viewBox="0 0 58 58" aria-hidden="true">
+            <defs>
+              <radialGradient id="ghostRBC" cx="45%" cy="40%">
+                <stop offset="0%" stop-color="#ff7f97"/>
+                <stop offset="60%" stop-color="#d61f45"/>
+                <stop offset="100%" stop-color="#8d112a"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="29" cy="29" rx="20" ry="15" fill="url(#ghostRBC)" />
+            <ellipse cx="29" cy="29" rx="10" ry="6.5" fill="#a3122e" opacity="0.75" />
+          </svg>`;
+      } else {
+        ghost.innerHTML = `
+          <svg width="62" height="62" viewBox="0 0 58 58" aria-hidden="true">
+            <g stroke="#fff2a8" stroke-width="3" stroke-linecap="round">
+              <path d="M10 18 C18 10, 26 14, 34 9 S48 11, 49 18" />
+              <path d="M8 31 C18 21, 26 37, 38 25 S45 32, 50 29" />
+              <path d="M11 44 C20 33, 30 46, 47 39" />
+              <path d="M16 12 L43 47" opacity="0.7" />
+              <path d="M43 11 L16 47" opacity="0.7" />
+            </g>
+          </svg>`;
+      }
+      document.body.appendChild(ghost);
+      return ghost;
+    }
+
+    function startDrag(type, clientX, clientY) {
+      if (autoDemoTimer) return;
+      const ghost = createGhost(type);
+      dragState = { type, ghost, canvasX: -999, canvasY: -999 };
+      moveGhost(clientX, clientY);
+    }
+
+    function moveGhost(clientX, clientY) {
+      if (!dragState) return;
+      dragState.ghost.style.left = `${clientX}px`;
+      dragState.ghost.style.top = `${clientY}px`;
+      const rect = canvas.getBoundingClientRect();
+      dragState.canvasX = ((clientX - rect.left) / rect.width) * canvas.width;
+      dragState.canvasY = ((clientY - rect.top) / rect.height) * canvas.height;
+    }
+
+    function endDrag(clientX, clientY) {
+      if (!dragState) return;
+      moveGhost(clientX, clientY);
+      const rect = canvas.getBoundingClientRect();
+      const insideCanvas = clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+      const { type, canvasX, canvasY, ghost } = dragState;
+      ghost.remove();
+      dragState = null;
+      if (insideCanvas) {
+        handleDrop(type, canvasX, canvasY);
+      }
+    }
+
+    paletteTools.forEach(tool => {
+      tool.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        tool.setPointerCapture?.(e.pointerId);
+        startDrag(tool.dataset.type, e.clientX, e.clientY);
+      });
+    });
+
+    document.addEventListener('pointermove', (e) => {
+      if (dragState) moveGhost(e.clientX, e.clientY);
+    });
+
+    document.addEventListener('pointerup', (e) => {
+      if (dragState) endDrag(e.clientX, e.clientY);
+    });
+
+    document.addEventListener('pointercancel', () => {
+      if (dragState) {
+        dragState.ghost.remove();
+        dragState = null;
+      }
+    });
+
+    resetBtn.addEventListener('click', resetGame);
+
+    demoBtn.addEventListener('click', () => {
+      resetGame();
+      const steps = [
+        ['platelet', thresholds.platelet],
+        ['rbc', thresholds.rbc],
+        ['fibrin', thresholds.fibrin]
+      ];
+      let groupIndex = 0;
+      let placed = 0;
+      autoDemoTimer = setInterval(() => {
+        const [type, count] = steps[groupIndex];
+        handleDrop(type, wound.x + rand(-30, 30), wound.y - rand(10, 48));
+        placed += 1;
+        if (placed >= count) {
+          groupIndex += 1;
+          placed = 0;
+        }
+        if (groupIndex >= steps.length) {
+          clearInterval(autoDemoTimer);
+          autoDemoTimer = null;
+        }
+      }, 420);
+    });
+
+    resetGame();
+    updateUI();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
